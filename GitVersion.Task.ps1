@@ -3,6 +3,13 @@
 # Currently, we only use the full InformationalVersion and MajorMinorPatch (which can be `-split "-"` from it)
 $Script:GitVersionMessagePrefix ??= "semver"
 $Script:GitVersionTagPrefix ??= "v"
+# Conventional-commit bump patterns. These override the *-version-bump-message keys in GitVersion.yml.
+# Major: a '!' before the colon (refactor(x)!: text) or a 'BREAKING CHANGE:' footer. The pattern must not demand
+# anything after '!:' -- an earlier trailing '\w' meant the usual 'type!: text' (a space after the colon) never matched.
+# The VAA release rules built on these are in Common/Docs/Standards/VAA-Release-Runbook.md.
+$Script:GitVersionMajorBumpMessage ??= '(build|chore|ci|docs|feat|fix|perf|refactor|revert|style|test)(\([\w\s\-,/]*\))?(!:|:.*\n\n((.+\n)+\n)?BREAKING CHANGE:\s.+)'
+$Script:GitVersionMinorBumpMessage ??= '(feat)(\([\w\s\-,/]*\))?:'
+$Script:GitVersionPatchBumpMessage ??= '(fix|perf)(\([\w\s\-,/]*\))?:'
 
 Add-BuildTask GitVersion @{
     Inputs  = {
@@ -60,24 +67,15 @@ Add-BuildTask GitVersion @{
             }
             
             try {
-                # We can't splat because it's 5 copies of the same parameter, so, use line-wrapping escapes:
-                # Also, the no-bump-message has to stay at .* or else every commit to main will increment all components
-                # Write-Host dotnet gitversion -config $GitVersionYaml -output file -outputfile $VersionFile -verbosity verbose
-                dotnet gitversion -verbosity diagnostic -config $GitVersionYaml `
-                -overrideconfig tag-prefix="$($GitVersionTagPrefix)" `
-                -overrideconfig major-version-bump-message="$($GitVersionMessagePrefix):\s*(breaking|major)" `
-                -overrideconfig minor-version-bump-message="$($GitVersionMessagePrefix):\s*(feature|minor)" `
-                -overrideconfig patch-version-bump-message="$($GitVersionMessagePrefix):\s*(fix|patch)" `
-                -overrideconfig no-bump-message="$($GitVersionMessagePrefix):\s*(skip|none)" > $VersionFile 2> $LogFile
-                #>
-                
+                # We can't splat because it's 5 copies of the same parameter, so, use line-wrapping escapes.
+                # (An earlier run here with 'semver:'-prefixed messages was dead work: this run overwrote its output.)
                 Write-Verbose "For ${Name}: Writing GitVersion data to [$VersionFile]" -Verbose
-                <# Switch to conventional commit model #>
+                <# Conventional commit model #>
                 dotnet gitversion -verbosity diagnostic -config $GitVersionYaml `
                     -overrideconfig tag-prefix="$($GitVersionTagPrefix)" `
-                    -overrideconfig major-version-bump-message="(build|chore|ci|docs|feat|fix|perf|refactor|revert|style|test)(\([\w\s\-,/]*\))?(!:|:.*\n\n((.+\n)+\n)?BREAKING CHANGE:\s.+)\w" `
-                    -overrideconfig minor-version-bump-message="(feat)(\([\w\s\-,/]*\))?:" `
-                    -overrideconfig patch-version-bump-message="(fix|perf)(\([\w\s\-,/]*\))?:" `
+                    -overrideconfig major-version-bump-message="$($GitVersionMajorBumpMessage)" `
+                    -overrideconfig minor-version-bump-message="$($GitVersionMinorBumpMessage)" `
+                    -overrideconfig patch-version-bump-message="$($GitVersionPatchBumpMessage)" `
                     -overrideconfig no-bump-message="$($GitVersionMessagePrefix):\s*(skip|none)" > $VersionFile 2> $LogFile
 
                 if (Test-Path $LogFile) {
@@ -105,9 +103,9 @@ Add-BuildTask GitVersion @{
                 Write-Warning "GitVersion failed $($_.Exception.Message) trying with URL $GitUrl"
                 dotnet gitversion -url $GitUrl -b $BranchName -c $GitSha -config $GitVersionYaml `
                     -overrideconfig tag-prefix="$($GitVersionTagPrefix)" `
-                    -overrideconfig major-version-bump-message="(build|chore|ci|docs|feat|fix|perf|refactor|revert|style|test)(\([\w\s\-,/]*\))?(!:|:.*\n\n((.+\n)+\n)?BREAKING CHANGE:\s.+)\w" `
-                    -overrideconfig minor-version-bump-message="(feat)(\([\w\s\-,/]*\))?:" `
-                    -overrideconfig patch-version-bump-message="(fix|perf)(\([\w\s\-,/]*\))?:" `
+                    -overrideconfig major-version-bump-message="$($GitVersionMajorBumpMessage)" `
+                    -overrideconfig minor-version-bump-message="$($GitVersionMinorBumpMessage)" `
+                    -overrideconfig patch-version-bump-message="$($GitVersionPatchBumpMessage)" `
                     -overrideconfig no-bump-message="$($GitVersionMessagePrefix):\s*(skip|none)" > $VersionFile 2> $LogFile
 
                 if (Test-Path $LogFile) {
