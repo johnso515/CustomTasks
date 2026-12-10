@@ -13,6 +13,7 @@
   ],
   "Name": "CustomTasks",
   "ProjectStruc": "two_tier",
+  "DeployKind": "ps_module",
   "Id": "3df19640-e7ed-4ef5-b6bc-6d725229ffce",
   "SchemaSet": "PSVAA",
   "DisplayName": "CustomTasks",
